@@ -18,6 +18,10 @@ n'est validée que lorsque le critère de sortie est atteint. Si ce n'est pas le
 cas, elle est répétée : avancer avec une compétence fragile ne fait qu'empiler
 les confusions.
 
+> Chaque semaine est disponible, déjà réglée, dans
+> [l'application web](https://ocverclock.github.io/Fretboard_work/). Les
+> commandes Python ci-dessous produisent les fiches A4 imprimables.
+
 ## La boucle d'apprentissage
 
 Chaque notion suit toujours la même boucle :

@@ -11,7 +11,31 @@ parcours recommandé est :
 Le cursus complet est décrit dans
 [`docs/METHODE_PEDAGOGIQUE.md`](docs/METHODE_PEDAGOGIQUE.md).
 
-## Démarrage rapide
+## Application web
+
+**<https://ocverclock.github.io/Fretboard_work/>** : le cursus complet dans le
+navigateur, sans installation ni compte.
+
+- **Parcours** : les 24 semaines, une séance minutée de 30 minutes et le
+  contrôle automatique à 48 heures avec la même série.
+- **Manche** : gammes, accords, cellules et formes CAGED, avec le son, la forme
+  suivante et la comparaison majeur / mineur ou relatif.
+- **Exercices** : notes, degrés, octaves, accords, oreille, et jeu sur une vraie
+  guitare vérifié au micro (analyse locale, rien n'est envoyé).
+- **Progressions** : boucle d'accords avec notes communes et notes guides.
+- **Progrès** : carte de mémoire du manche, export et import.
+
+Le code est dans `site/` (HTML, CSS et JavaScript, sans dépendance ni
+compilation). Pour l'essayer en local :
+
+```bash
+python3 -m http.server 8765 --bind 127.0.0.1 -d site
+```
+
+Puis ouvrir <http://localhost:8765>. Chaque mise à jour de `main` est testée puis
+publiée par `.github/workflows/pages.yml`.
+
+## Démarrage rapide des générateurs de fiches
 
 Les semaines 1 et 2 commencent sans installation avec
 [My Fretboard Trainer — Note Identification](https://myfretboardtrainer.com/noteidentification/).
@@ -136,6 +160,7 @@ python3 generateur_caged_application_v2_2.py --test
 python3 generateur_entrainement_manche_v1.py --test
 python3 generateur_harmonisation_progressions_v1.py --test
 python3 -m unittest discover -s tests -v
+node --test tests/theory.test.mjs   # moteur de l'application web
 ```
 
 ## Impression
