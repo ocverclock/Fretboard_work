@@ -1,6 +1,6 @@
 // Réseau d'abord, copie locale en secours : jamais de version périmée en ligne.
 const C = 'fretboard-work-v1';
-const FILES = ['./', 'style.css', 'icon.svg', 'manifest.webmanifest', ...['app', 'theory', 'audio', 'board', 'curriculum', 'store', 'quiz'].map(f => `js/${f}.js`)];
+const FILES = ['./', 'style.css', 'icon.svg', 'manifest.webmanifest', ...['app', 'theory', 'audio', 'board', 'curriculum', 'store', 'quiz', 'sheet'].map(f => `js/${f}.js`)];
 self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {

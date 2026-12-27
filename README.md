@@ -19,7 +19,8 @@ navigateur, sans installation ni compte.
 - **Parcours** : les 24 semaines, une séance minutée de 30 minutes et le
   contrôle automatique à 48 heures avec la même série.
 - **Manche** : gammes, accords, cellules et formes CAGED, avec le son, la forme
-  suivante et la comparaison majeur / mineur ou relatif.
+  suivante et la comparaison majeur / mineur ou relatif. Fiches A4 en SVG à
+  télécharger ou à imprimer : carte, couches, cinq formes, à compléter, vierge.
 - **Exercices** : notes, degrés, octaves, accords, oreille, et jeu sur une vraie
   guitare vérifié au micro (analyse locale, rien n'est envoyé).
 - **Progressions** : boucle d'accords avec notes communes et notes guides.

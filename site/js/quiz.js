@@ -81,7 +81,7 @@ export function run(el, cfg, { adaptive = false, onDone, onQuit }) {
     A.strum([q.tonic, q.tonic + 7, q.tonic + 12, ...third], t, 0.3, 1.3);
     A.play(q.tonic + 12 + T.semis(q.deg), t + 1.5, 0.7, 1.8);
   }
-  function show() {
+  function show(again = false) {
     if (i >= queue.length) return finish();
     q = queue[i]; step = 0; picked = new Set(); wrong = 0; answered = false; token++;
     const done = Math.min(i, total);
@@ -110,11 +110,11 @@ export function run(el, cfg, { adaptive = false, onDone, onQuit }) {
       prompt = `En ${keyName}, quelles sont les ${ch.notes.length} notes du degré <b>${ch.roman}</b> ?`; body = '';
       ans = scale.map(x => `<button class="ans" aria-pressed="false" data-a="${x.n}">${N(x.n)}</button>`).join('') + '<button id="ok" class="big">Valider</button>';
     }
-    el.innerHTML = `<section class="quiz"><div class="qtop"><span>${i < total ? `Question ${i + 1} sur ${total}` : 'On reprend tes erreurs'}</span><progress max="${total}" value="${done}"></progress><button class="ghost" id="quit">Arrêter</button></div>
+    el.innerHTML = `<section class="quiz"><div class="qtop"><span>${i < total ? `Question ${i + 1} sur ${total}` : 'On reprend tes erreurs'}</span><progress max="${total}" value="${done}"></progress>${c.type === 'ear' ? '' : `<button class="ghost" id="names" aria-label="Changer les noms des notes">${db.fr ? 'Do Ré Mi → C D E' : 'C D E → Do Ré Mi'}</button>`}<button class="ghost" id="quit">Arrêter</button></div>
       <h2 class="prompt" aria-live="polite">${prompt}</h2>${body}<div class="answers">${ans}</div><div class="fb" role="status"></div></section>`;
     center(el);
     if (c.type === 'ear') playEar();
-    t0 = performance.now();
+    if (!again) t0 = performance.now(); // changer les noms ne remet pas le chrono à zéro
   }
   const markOn = (s, f, m) => {
     const old = el.querySelector('.neck'); if (!old) return;
@@ -131,7 +131,7 @@ export function run(el, cfg, { adaptive = false, onDone, onQuit }) {
     if (q.s !== undefined && first) { track(q.s, q.f, ok, ms); save(); }
     if (!ok && first) queue.push({ ...q, retry: true });
     if (marks) markOn(q.s, q.f, marks);
-    el.querySelectorAll('.answers button').forEach(x => (x.disabled = true));
+    el.querySelectorAll('.answers button, #names').forEach(x => (x.disabled = true));
     const fb = el.querySelector('.fb');
     fb.className = `fb ${ok ? 'yes' : 'no'}`;
     fb.innerHTML = `<span>${ok ? 'Juste.' : 'Non.'} ${text}</span>${ok ? '' : '<button id="next" class="big">Continuer</button>'}`;
@@ -203,6 +203,7 @@ export function run(el, cfg, { adaptive = false, onDone, onQuit }) {
     if (!x) return;
     if (x.dataset.a !== undefined) answer(x.dataset.a, x);
     else if (x.id === 'next') { i++; show(); }
+    else if (x.id === 'names') { if (answered) return; db.fr = !db.fr; save(); show(true); }
     else if (x.id === 'again') playEar();
     else if (x.id === 'skip') verdict(false, where(), reveal());
     else if (x.id === 'quit') { leave(); A.silence(); onQuit(); }

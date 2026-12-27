@@ -1,4 +1,4 @@
-// Guitare synthétique (Karplus-Strong), métronome et écoute au micro.
+// Guitare synthétique (somme d'harmoniques), métronome et écoute au micro.
 import { detectPitch, freqToMidi } from './theory.js';
 let ctx, out;
 const cache = new Map();
@@ -15,27 +15,38 @@ export function audio() {
   if (ctx.state === 'suspended') ctx.resume();
   return ctx;
 }
+/** Corde douce : peu d'harmoniques, et les aigus s'éteignent bien avant la fondamentale. */
+export function string(midi, sr) {
+  const f = 440 * 2 ** ((midi - 69) / 12), len = Math.floor(sr * 2.8), d = new Float32Array(len);
+  const base = 0.9 + Math.max(0, midi - 40) * 0.028; // une corde aiguë résonne moins longtemps
+  for (let n = 1; n <= 20 && n * f < 4500; n++) {
+    // Pincée vers la rosace (28 % de la corde), puis adoucie par la caisse.
+    const amp = Math.abs(Math.sin(Math.PI * n * 0.28)) / n ** 0.9 / (1 + (n * f / 2000) ** 2);
+    const w = (2 * Math.PI * n * f) / sr, k = 2 * Math.cos(w), fade = Math.exp(-(base + 0.22 * n ** 1.4) / sr);
+    let y1 = 0, y2 = -Math.sin(w), env = amp;
+    for (let i = 0; i < len; i++) { d[i] += y1 * env; const y = k * y1 - y2; y2 = y1; y1 = y; env *= fade; }
+  }
+  const att = Math.floor(sr * 0.006), end = Math.floor(sr * 0.1);
+  let peak = 0;
+  for (let i = 0; i < att; i++) d[i] *= 0.5 - 0.5 * Math.cos((Math.PI * i) / att);
+  for (let i = 0; i < end; i++) d[len - 1 - i] *= i / end;
+  for (const x of d) peak = Math.max(peak, Math.abs(x));
+  for (let i = 0; i < len; i++) d[i] *= 0.85 / peak;
+  return d;
+}
 function pluck(midi) {
-  if (cache.has(midi)) return cache.get(midi);
-  const sr = ctx.sampleRate, f = 440 * 2 ** ((midi - 69) / 12);
-  const N = Math.floor(sr / f - 0.5), len = Math.floor(sr * 2.6);
-  const b = ctx.createBuffer(1, len, sr), d = b.getChannelData(0);
-  let prev = 0;
-  for (let i = 0; i < N; i++) { const x = Math.random() * 2 - 1; prev = prev * 0.45 + x * 0.55; d[i] = prev; }
-  const mean = d.subarray(0, N).reduce((a, x) => a + x, 0) / N;
-  for (let i = 0; i < N; i++) d[i] -= mean;
-  const decay = 0.5 * Math.min(0.9995, 0.9985 - (midi - 64) * 0.00003);
-  for (let i = N; i < len; i++) d[i] = decay * (d[i - N] + (i - N - 1 >= 0 ? d[i - N - 1] : d[N - 1]));
-  for (let i = 0; i < 3000; i++) d[len - 1 - i] *= i / 3000;
-  const r = { b, rate: f / (sr / (N + 0.5)) };
-  cache.set(midi, r);
-  return r;
+  if (!cache.has(midi)) {
+    const d = string(midi, ctx.sampleRate), b = ctx.createBuffer(1, d.length, ctx.sampleRate);
+    b.copyToChannel(d, 0);
+    cache.set(midi, b);
+  }
+  return cache.get(midi);
 }
 const live = new Set();
 export function play(midi, when = 0, gain = 0.6, dur = 2.4) {
-  const c = audio(), t = Math.max(c.currentTime, when), { b, rate } = pluck(midi);
+  const c = audio(), t = Math.max(c.currentTime, when), b = pluck(midi);
   const s = c.createBufferSource(), g = c.createGain();
-  s.buffer = b; s.playbackRate.value = rate;
+  s.buffer = b;
   g.gain.setValueAtTime(gain, t);
   g.gain.setTargetAtTime(0, t + dur, 0.06);
   s.connect(g).connect(out);
@@ -48,7 +59,7 @@ export const strum = (midis, when = 0, gain = 0.32, dur = 2.4) => {
 };
 export function click(when, accent) {
   const c = audio(), o = c.createOscillator(), g = c.createGain();
-  o.frequency.value = accent ? 1600 : 1050;
+  o.type = 'sine'; o.frequency.value = accent ? 880 : 620; // clic de bois, sans pointe aiguë
   g.gain.setValueAtTime(accent ? 0.35 : 0.2, when);
   g.gain.exponentialRampToValueAtTime(0.001, when + 0.05);
   o.connect(g).connect(out); o.start(when); o.stop(when + 0.06);

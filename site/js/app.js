@@ -4,6 +4,7 @@ import { board, kindOf, center } from './board.js';
 import { WEEKS, PHASES } from './curriculum.js';
 import { db, save, importData, reset, mastery, due, nextDue, weekDone } from './store.js';
 import * as Q from './quiz.js';
+import { sheet } from './sheet.js';
 
 const main = document.querySelector('main');
 const $ = (s, r = main) => r.querySelector(s);
@@ -110,19 +111,19 @@ function drawMap(m, zone, hot) {
   if (nx) zones.push({ lo: nx.lo, hi: nx.hi, c: 'next' });
   return board({ marks, zones, hit: true, left: db.left, title: `Manche en ${N(m.root)}` });
 }
+/** Seconde tonalité à comparer, ou null. */
+function compared() {
+  if (!['majeur', 'mineur'].includes(map.profile) || map.compare === 'none') return null;
+  const minor = T.PROFILES[map.profile].minor, r = map.compare === 'parallel' ? map.root : T.spell(map.root, minor ? 'b3' : '6');
+  return { root: T.rootsFor(!minor).includes(r) ? r : T.respell(r, !minor), profile: minor ? 'majeur' : 'mineur' };
+}
 function manche() {
   const pr = T.PROFILES[map.profile], minor = pr.minor;
   if (!T.rootsFor(minor).includes(map.root)) map.root = T.respell(map.root, minor);
   const { z, nx } = mapData(map);
-  const canCmp = map.profile === 'majeur' || map.profile === 'mineur';
-  let second = '';
-  if (canCmp && map.compare !== 'none') {
-    const other = minor ? 'majeur' : 'mineur';
-    const r = map.compare === 'parallel' ? map.root : T.spell(map.root, minor ? 'b3' : '6');
-    const root = T.rootsFor(!minor).includes(r) ? r : T.respell(r, !minor);
-    second = `<h2>${N(root)} ${other}</h2>${drawMap({ ...map, root, profile: other, link: false }, z)}
-      <p>${map.compare === 'relative' ? `Mêmes notes que ${N(map.root)} ${map.profile}, autre centre : les degrés changent, pas les cases.` : 'Même tonique : seules les cases des degrés 3, 6 et 7 bougent d’une case.'}</p>`;
-  }
+  const canCmp = map.profile === 'majeur' || map.profile === 'mineur', o = compared();
+  const second = o ? `<h2>${N(o.root)} ${o.profile}</h2>${drawMap({ ...map, ...o, link: false }, z)}
+      <p>${map.compare === 'relative' ? `Mêmes notes que ${N(map.root)} ${map.profile}, autre centre : les degrés changent, pas les cases.` : 'Même tonique : seules les cases des degrés 3, 6 et 7 bougent d’une case.'}</p>` : '';
   const groups = [...new Set(Object.values(T.PROFILES).map(x => x.group))];
   const f = pr.formula.map(d => `<li class="${kindOf(d)}${d === pr.added ? ' add' : ''}"><b>${N(T.spell(map.root, d))}</b><span>${T.pretty(d)}</span></li>`).join('');
   main.innerHTML = `<section class="band"><div class="wrap">
@@ -142,7 +143,7 @@ function manche() {
       <button class="ghost" id="metro">Métronome</button>
       <label class="f inline" for="bpm">Tempo <input id="bpm" type="range" min="40" max="180" value="${map.bpm}"><output>${map.bpm}</output></label>
       ${map.shape !== 'all' ? `<label class="chk"><input type="checkbox" id="link" ${map.link ? 'checked' : ''}> Montrer la forme suivante (${T.nextShape(map.shape)})</label>` : ''}
-      <button class="ghost" id="print">Imprimer</button>
+      <button class="ghost" id="a4">Fiche A4 à imprimer</button>
     </div>
     <p class="hint">${pr.tip ? pr.tip + ' La note ajoutée a un contour vert. ' : ''}${map.shape !== 'all' ? 'Les notes au contour blanc épais forment l’accord à plaquer. ' : ''}${nx ? `La zone commune aux formes ${map.shape} et ${T.nextShape(map.shape)} est l’endroit où passer de l’une à l’autre.` : 'Clique une case pour l’entendre.'}</p>
   </div></section>`;
@@ -162,7 +163,7 @@ function manche() {
     } else if (!b) return;
     else if (b.dataset.shape) set({ shape: b.dataset.shape });
     else if (b.dataset.layer) set({ layer: b.dataset.layer });
-    else if (b.id === 'print') print();
+    else if (b.id === 'a4') openSheet();
     else if (b.id === 'metro') {
       const was = engine?.metro; stopMap(); if (was) return;
       engine = A.clock(map.bpm, (n, t) => A.click(t, n % 4 === 0)); engine.metro = true; b.textContent = 'Arrêter le métronome';
@@ -185,6 +186,57 @@ function playMap(b) {
     if (!seq[n]) return stopMap();
     $(`#b1 [data-p="${seq[n].s}-${seq[n].f}"]`)?.classList.add('hot');
   });
+}
+
+/* ---------- Fiches A4 ---------- */
+const SHEETS = {
+  carte: ['La carte affichée', 'Ce que tu vois à l’écran, avec la comparaison si elle est active.'],
+  couches: ['Toniques, accord, gamme', 'Trois manches, une couche à la fois.'],
+  formes: ['Les cinq formes CAGED', 'Une forme par manche, dans l’ordre du manche.'],
+  trous: ['À compléter', 'Les ronds sont vides, à toi d’écrire les notes ou les degrés.'],
+  vierge: ['Manches vierges', 'Cinq manches vides pour tes propres schémas.'],
+};
+let sheetKind = 'carte';
+function makeSheet(kind) {
+  const pr = T.PROFILES[map.profile], lab = map.label === 'none' ? 'mixte' : map.label, m = { ...map, label: lab };
+  const form = map.shape === 'all' ? '' : `, forme ${map.shape}`, plain = pr.name.replace(' et sa gamme', '');
+  const base = `${N(map.root)} : ${plain.charAt(0).toLowerCase()}${plain.slice(1)}`;
+  const full = pr.formula.map(d => `${T.pretty(d)} = ${N(T.spell(map.root, d))}`).join(' &#160; ');
+  const legend = map.shape === 'all' || kind === 'vierge' ? '' : ' &#160; | &#160; contour noir : accord à plaquer';
+  if (kind === 'vierge') return { title: 'Manches vierges', portrait: true, necks: Array.from({ length: 5 }, () => ({ html: board({ left: db.left }) })) };
+  if (kind === 'formes') {
+    const order = T.SHAPES.map(s => T.shapeAt(map.root, s, pr.tpl)).sort((a, b) => a.lo - b.lo || a.start - b.start);
+    return { title: base, sub: full, portrait: true, necks: order.map(z => ({ title: `Forme ${z.shape}, cases ${z.lo} à ${z.hi}`, html: drawMap({ ...m, shape: z.shape, link: false }) })) };
+  }
+  if (kind === 'couches') return { title: base + form, sub: full + legend, necks: [['tonic', 'Toniques'], ['chord', 'Accord'], ['scale', 'Gamme']].map(([layer, title]) => ({ title, html: drawMap({ ...m, layer }) })) };
+  if (kind === 'trous') {
+    const keep = shown; shown = new Set(); // des ronds vides, même si des notes ont été révélées à l'écran
+    const html = drawMap({ ...map, label: 'none' }); shown = keep;
+    return { title: base + form, sub: `Formule : ${pr.formula.map(T.pretty).join(' ')}`, necks: [{ title: 'Les notes', html }, { title: 'Les degrés', html }, { title: 'De mémoire, sans repère', html: board({ left: db.left }) }] };
+  }
+  const o = compared();
+  return { title: base + form, sub: full + legend, necks: [{ title: o ? base : '', html: drawMap(m) }, ...(o ? [{ title: `${N(o.root)} ${o.profile}`, html: drawMap({ ...m, ...o, link: false }, mapData(map).z) }] : [])] };
+}
+function openSheet() {
+  halt();
+  const d = document.querySelector('#sheet');
+  const draw = () => {
+    const o = makeSheet(sheetKind), svg = sheet(o);
+    d.innerHTML = `<div class="shead"><h2>Fiche A4</h2><button class="ghost" id="sclose">Fermer</button></div>
+      <div class="controls">${field('skind', 'Contenu', Object.entries(SHEETS).map(([k, [l]]) => opt(k, l, sheetKind)).join(''))}</div>
+      <p>${SHEETS[sheetKind][1]} Format ${o.portrait ? 'portrait' : 'paysage'}.</p><div class="paper">${svg}</div>
+      <div class="row"><button class="big" id="sdl">Télécharger le SVG</button><button class="ghost" id="sprint">Imprimer</button></div>`;
+    d.querySelector('#skind').onchange = e => { sheetKind = e.target.value; draw(); d.querySelector('#skind').focus(); };
+    d.querySelector('#sclose').onclick = () => d.close();
+    d.querySelector('#sdl').onclick = () => {
+      const a = document.createElement('a'), what = sheetKind === 'vierge' ? 'manches-vierges' : `${map.root}-${map.profile}${map.shape === 'all' || sheetKind === 'formes' ? '' : `-forme-${map.shape}`}-${sheetKind}`;
+      a.href = URL.createObjectURL(new Blob(['<?xml version="1.0" encoding="UTF-8"?>\n', svg], { type: 'image/svg+xml' }));
+      a.download = `fretboard-${what.replaceAll('#', 'd').replaceAll('+', '-plus-')}.svg`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    };
+    d.querySelector('#sprint').onclick = () => { document.querySelector('#page').textContent = `@page{size:A4 ${o.portrait ? 'portrait' : 'landscape'};margin:0}`; print(); };
+  };
+  draw();
+  if (!d.open) d.showModal();
 }
 
 /* ---------- Exercices ---------- */
@@ -213,6 +265,7 @@ function exercices() {
       ${c.type === 'chord' ? field('qsev', 'Accords', opt('0', 'Triades', +c.seventh) + opt('1', 'Septièmes', +c.seventh)) : ''}
       ${brd && !key ? field('qchr', 'Notes', opt('0', 'Naturelles', +c.chroma) + opt('1', 'Avec dièses et bémols', +c.chroma)) : ''}
       ${brd ? field('qzone', 'Cases', [[0, 5], [0, 12], [3, 8], [5, 10], [7, 12], [0, 15]].map(([a, b]) => opt(`${a}-${b}`, `${a} à ${b}`, `${c.lo}-${c.hi}`)).join('')) : ''}
+      ${c.type === 'ear' ? '' : field('qfr', 'Noms des notes', opt('1', 'Do Ré Mi', +db.fr) + opt('0', 'C D E', +db.fr))}
       ${field('qcount', 'Questions', [8, 12, 24, 32].map(n => opt(n, n, c.count)).join(''))}
     </div>
     ${brd ? `<fieldset class="strs"><legend>Cordes</legend>${[5, 4, 3, 2, 1, 0].map(s => `<label class="chk"><input type="checkbox" data-s="${s}" ${c.strings.includes(s) ? 'checked' : ''}> ${6 - s} (${N(T.SHARPS[T.OPEN[s] % 12])})</label>`).join('')}</fieldset>` : ''}
@@ -222,6 +275,7 @@ function exercices() {
   const on = (id, fn) => { const x = $('#' + id); if (x) x.onchange = () => upd(fn(x.value)); };
   on('qmode', v => ({ minor: v === '1', root: T.respell(c.root, v === '1') })); on('qroot', v => ({ root: v })); on('qset', v => ({ set: v }));
   on('qsev', v => ({ seventh: v === '1' })); on('qchr', v => ({ chroma: v === '1' })); on('qcount', v => ({ count: +v }));
+  on('qfr', v => { db.fr = v === '1'; save(); return {}; });
   on('qzone', v => { const [lo, hi] = v.split('-').map(Number); return { lo, hi }; });
   main.querySelectorAll('[data-s]').forEach(x => (x.onchange = () => {
     const strings = [...main.querySelectorAll('[data-s]:checked')].map(y => +y.dataset.s);
@@ -364,7 +418,7 @@ function progres() {
 const VIEWS = { parcours, manche, exercices, progressions, progres };
 const route = () => (VIEWS[location.hash.slice(1)] ? location.hash.slice(1) : 'parcours');
 function render() {
-  halt(); Q.leave(); shown.clear();
+  halt(); Q.leave(); shown.clear(); document.querySelector('#sheet').close();
   const r = route();
   document.querySelectorAll('nav a').forEach(a => (a.hash === '#' + r ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   VIEWS[r](); scrollTo(0, 0);
