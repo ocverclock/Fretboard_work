@@ -1,10 +1,27 @@
 # Fretboard Work
 
-Méthode progressive pour comprendre le manche de guitare, relier accords et
-gammes, puis improviser sans dépendre d'un dessin mémorisé.
+Apprendre le manche de guitare en 24 semaines, directement dans le navigateur, sur
+ordinateur, tablette ou téléphone. Sans installation ni compte.
 
-Le dépôt ne doit pas être utilisé comme une simple collection de cartes. Le
-parcours recommandé est :
+## Jouer
+
+**[▶ Ouvrir Fretboard Work](https://ocverclock.github.io/Fretboard_work/)**
+
+[![Aperçu du manche interactif, forme CAGED avec notes et degrés](docs/apercu.png)](https://ocverclock.github.io/Fretboard_work/#manche)
+
+**[▶ Suivre le parcours](https://ocverclock.github.io/Fretboard_work/#parcours)** : la semaine en cours, une séance de 30 minutes et le contrôle à 48 heures.
+
+**[▶ Explorer le manche](https://ocverclock.github.io/Fretboard_work/#manche)** : gammes, accords et formes CAGED à voir, à écouter, à comparer et à imprimer en A4.
+
+**[▶ S'exercer](https://ocverclock.github.io/Fretboard_work/#exercices)** : notes, degrés, accords, oreille, et ta vraie guitare vérifiée au micro.
+
+**[▶ Jouer sur une boucle d'accords](https://ocverclock.github.io/Fretboard_work/#progressions)** : les notes à garder et celles à viser à chaque changement.
+
+## La méthode
+
+Méthode progressive pour comprendre le manche de guitare, relier accords et
+gammes, puis improviser sans dépendre d'un dessin mémorisé. Le parcours
+recommandé est :
 
 > voir → nommer → jouer → entendre → appliquer → retrouver sans support
 
@@ -13,13 +30,11 @@ Le cursus complet est décrit dans
 
 ## Application web
 
-**<https://ocverclock.github.io/Fretboard_work/>** : le cursus complet dans le
-navigateur, sans installation ni compte.
-
 - **Parcours** : les 24 semaines, une séance minutée de 30 minutes et le
   contrôle automatique à 48 heures avec la même série.
 - **Manche** : gammes, accords, cellules et formes CAGED, avec le son, la forme
-  suivante et la comparaison majeur / mineur ou relatif. Fiches A4 en SVG à
+  suivante et la comparaison majeur / mineur ou relatif, chaque manche ayant son
+  bouton d'écoute. Fiches A4 en SVG à
   télécharger ou à imprimer : carte, couches, cinq formes, à compléter, vierge.
 - **Exercices** : notes, degrés, octaves, accords, oreille, et jeu sur une vraie
   guitare vérifié au micro (analyse locale, rien n'est envoyé).

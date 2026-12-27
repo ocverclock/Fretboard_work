@@ -122,7 +122,8 @@ function manche() {
   if (!T.rootsFor(minor).includes(map.root)) map.root = T.respell(map.root, minor);
   const { z, nx } = mapData(map);
   const canCmp = map.profile === 'majeur' || map.profile === 'mineur', o = compared();
-  const second = o ? `<h2>${N(o.root)} ${o.profile}</h2>${drawMap({ ...map, ...o, link: false }, z)}
+  const head = (k, n) => `<div class="row cmp"><h2>${N(k.root)} ${k.profile}</h2><button class="big" data-listen="${n}">Écouter ${N(k.root)} ${k.profile}</button></div>`;
+  const second = o ? `${head(o, 2)}<div id="b2">${drawMap({ ...map, ...o, link: false }, z)}</div>
       <p>${map.compare === 'relative' ? `Mêmes notes que ${N(map.root)} ${map.profile}, autre centre : les degrés changent, pas les cases.` : 'Même tonique : seules les cases des degrés 3, 6 et 7 bougent d’une case.'}</p>` : '';
   const groups = [...new Set(Object.values(T.PROFILES).map(x => x.group))];
   const f = pr.formula.map(d => `<li class="${kindOf(d)}${d === pr.added ? ' add' : ''}"><b>${N(T.spell(map.root, d))}</b><span>${T.pretty(d)}</span></li>`).join('');
@@ -137,9 +138,9 @@ function manche() {
     <div class="row">${seg('shape', [['all', 'Tout le manche'], ...T.SHAPES.map(s => [s, `Forme ${s}`])], map.shape)}
       ${seg('layer', [['tonic', 'Toniques'], ['chord', 'Accord'], ['scale', 'Gamme']], map.layer)}</div>
     <ul class="formula">${f}</ul>
-    ${second ? `<h2>${N(map.root)} ${map.profile}</h2>` : ''}<div id="b1">${drawMap(map)}</div>${second}
+    ${second ? head(map, 1) : ''}<div id="b1">${drawMap(map)}</div>${second}
     <div class="row">
-      <button class="big" id="playit">Écouter</button>
+      ${second ? '' : '<button class="big" data-listen="1">Écouter</button>'}
       <button class="ghost" id="metro">Métronome</button>
       <label class="f inline" for="bpm">Tempo <input id="bpm" type="range" min="40" max="180" value="${map.bpm}"><output>${map.bpm}</output></label>
       ${map.shape !== 'all' ? `<label class="chk"><input type="checkbox" id="link" ${map.link ? 'checked' : ''}> Montrer la forme suivante (${T.nextShape(map.shape)})</label>` : ''}
@@ -167,25 +168,33 @@ function manche() {
     else if (b.id === 'metro') {
       const was = engine?.metro; stopMap(); if (was) return;
       engine = A.clock(map.bpm, (n, t) => A.click(t, n % 4 === 0)); engine.metro = true; b.textContent = 'Arrêter le métronome';
-    } else if (b.id === 'playit') playMap(b);
+    } else if (b.dataset.listen) playMap(+b.dataset.listen);
   };
 }
-function stopMap() { halt(); if ($('#metro')) { $('#metro').textContent = 'Métronome'; $('#playit').textContent = 'Écouter'; } }
+function stopMap() {
+  halt();
+  main.querySelectorAll('.hot').forEach(x => x.classList.remove('hot'));
+  if ($('#metro')) $('#metro').textContent = 'Métronome';
+  main.querySelectorAll('[data-listen]').forEach(b => { if (b.dataset.label) b.textContent = b.dataset.label; });
+}
 function set(o) { halt(); const y = scrollY; shown.clear(); Object.assign(map, o); manche(); scrollTo(0, y); }
-function playMap(b) {
-  const was = engine && !engine.metro; stopMap(); if (was) return;
-  let { notes } = mapData(map);
+/** Joue le manche n (1 : principal, 2 : comparé). Un second appui arrête ; l'autre bouton bascule. */
+function playMap(n) {
+  const same = engine?.neck === n; stopMap(); if (same) return;
+  const b = $(`[data-listen="${n}"]`), zone = mapData(map).z;
+  let { notes } = n === 2 ? mapData({ ...map, ...compared(), link: false }, zone) : mapData(map);
   const seen = new Set();
   notes = notes.sort((a, z) => a.midi - z.midi || a.f - z.f).filter(p => !seen.has(p.midi) && seen.add(p.midi));
   const from = Math.max(0, notes.findIndex(p => p.deg === '1'));
   notes = notes.slice(from); // on part toujours de la tonique
   const seq = [...notes, ...notes.slice(0, -1).reverse()];
-  b.textContent = 'Arrêter';
-  engine = A.clock(map.bpm * 2, (n, t) => { if (seq[n]) A.play(seq[n].midi, t, 0.6, 0.9); }, n => {
+  b.dataset.label = b.textContent; b.textContent = 'Arrêter';
+  engine = A.clock(map.bpm * 2, (k, t) => { if (seq[k]) A.play(seq[k].midi, t, 0.6, 0.9); }, k => {
     main.querySelectorAll('.hot').forEach(x => x.classList.remove('hot'));
-    if (!seq[n]) return stopMap();
-    $(`#b1 [data-p="${seq[n].s}-${seq[n].f}"]`)?.classList.add('hot');
+    if (!seq[k]) return stopMap();
+    $(`#b${n} [data-p="${seq[k].s}-${seq[k].f}"]`)?.classList.add('hot');
   });
+  engine.neck = n;
 }
 
 /* ---------- Fiches A4 ---------- */
