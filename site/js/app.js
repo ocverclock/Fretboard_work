@@ -274,7 +274,6 @@ function exercices() {
       ${c.type === 'chord' ? field('qsev', 'Accords', opt('0', 'Triades', +c.seventh) + opt('1', 'Septièmes', +c.seventh)) : ''}
       ${brd && !key ? field('qchr', 'Notes', opt('0', 'Naturelles', +c.chroma) + opt('1', 'Avec dièses et bémols', +c.chroma)) : ''}
       ${brd ? field('qzone', 'Cases', [[0, 5], [0, 12], [3, 8], [5, 10], [7, 12], [0, 15]].map(([a, b]) => opt(`${a}-${b}`, `${a} à ${b}`, `${c.lo}-${c.hi}`)).join('')) : ''}
-      ${c.type === 'ear' ? '' : field('qfr', 'Noms des notes', opt('1', 'Do Ré Mi', +db.fr) + opt('0', 'C D E', +db.fr))}
       ${field('qcount', 'Questions', [8, 12, 24, 32].map(n => opt(n, n, c.count)).join(''))}
     </div>
     ${brd ? `<fieldset class="strs"><legend>Cordes</legend>${[5, 4, 3, 2, 1, 0].map(s => `<label class="chk"><input type="checkbox" data-s="${s}" ${c.strings.includes(s) ? 'checked' : ''}> ${6 - s} (${N(T.SHARPS[T.OPEN[s] % 12])})</label>`).join('')}</fieldset>` : ''}
@@ -284,7 +283,6 @@ function exercices() {
   const on = (id, fn) => { const x = $('#' + id); if (x) x.onchange = () => upd(fn(x.value)); };
   on('qmode', v => ({ minor: v === '1', root: T.respell(c.root, v === '1') })); on('qroot', v => ({ root: v })); on('qset', v => ({ set: v }));
   on('qsev', v => ({ seventh: v === '1' })); on('qchr', v => ({ chroma: v === '1' })); on('qcount', v => ({ count: +v }));
-  on('qfr', v => { db.fr = v === '1'; save(); return {}; });
   on('qzone', v => { const [lo, hi] = v.split('-').map(Number); return { lo, hi }; });
   main.querySelectorAll('[data-s]').forEach(x => (x.onchange = () => {
     const strings = [...main.querySelectorAll('[data-s]:checked')].map(y => +y.dataset.s);
@@ -399,23 +397,21 @@ function progres() {
     <button class="big" id="weak">Travailler mes points faibles</button>
     <h2>Dernières séries</h2>${rows.length ? `<ul class="log">${rows.map(s => `<li><span>${new Date(s.at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}</span><b>${pct(s.score)}</b><span>${Q.describe(Q.norm(s.cfg))}${s.retest ? ' (contrôle à 48 h)' : ''}</span><span>${mmss(s.time)}</span></li>`).join('')}</ul>` : '<p>Aucune série pour l’instant.</p>'}
     <h2>Réglages</h2><div class="controls">
-      ${field('sfr', 'Noms des notes', opt('1', 'Do Ré Mi', +db.fr) + opt('0', 'C D E', +db.fr))}
       ${field('sleft', 'Guitare', opt('0', 'Droitier', +db.left) + opt('1', 'Gaucher', +db.left))}
       <label class="f" for="svol">Volume<input id="svol" type="range" min="0" max="1" step="0.05" value="${db.volume}"></label></div>
     <h2>Sauvegarde</h2><p>Tes progrès restent dans ce navigateur. Exporte-les pour changer d’appareil.</p>
     <div class="row"><button class="ghost" id="exp">Exporter</button><label class="ghost btn" for="imp">Importer<input id="imp" type="file" accept="application/json,.json"></label><button class="ghost" id="rst">Tout effacer</button></div><p id="msg" role="status"></p>
   </div></section>`;
-  $('#sfr').onchange = e => { db.fr = e.target.value === '1'; save(); progres(); };
   $('#sleft').onchange = e => { db.left = e.target.value === '1'; save(); progres(); };
   $('#svol').oninput = e => { db.volume = +e.target.value; A.setVolume(db.volume); save(); };
   $('#svol').onchange = () => A.play(55);
   $('#imp').onchange = async e => {
     if (!e.target.files[0]) return;
-    try { const t = await e.target.files[0].text(); JSON.parse(t); if (!confirm('Remplacer les progrès de ce navigateur par ceux du fichier ?')) return; importData(t); A.setVolume(db.volume); progres(); $('#msg').textContent = 'Progrès importés.'; } catch { $('#msg').textContent = 'Ce fichier n’est pas une sauvegarde valide. Rien n’a été modifié.'; }
+    try { const t = await e.target.files[0].text(); JSON.parse(t); if (!confirm('Remplacer les progrès de ce navigateur par ceux du fichier ?')) return; importData(t); A.setVolume(db.volume); progres(); notation(); $('#msg').textContent = 'Progrès importés.'; } catch { $('#msg').textContent = 'Ce fichier n’est pas une sauvegarde valide. Rien n’a été modifié.'; }
   };
   main.onclick = e => {
     if (e.target.id === 'weak') startQuiz({ type: 'name', chroma: true, lo: 0, hi: 12, count: 24 });
-    if (e.target.id === 'rst' && confirm('Effacer définitivement tous tes progrès ?')) { reset(); progres(); }
+    if (e.target.id === 'rst' && confirm('Effacer définitivement tous tes progrès ?')) { reset(); progres(); notation(); }
     if (e.target.id === 'exp') {
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(db)], { type: 'application/json' }));
       a.download = 'fretboard-progres.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
@@ -430,9 +426,20 @@ function render() {
   halt(); Q.leave(); shown.clear(); document.querySelector('#sheet').close();
   const r = route();
   document.querySelectorAll('nav a').forEach(a => (a.hash === '#' + r ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
-  VIEWS[r](); scrollTo(0, 0);
+  VIEWS[r](); scrollTo(0, 0); notation();
 }
 function go(r) { if (route() === r && location.hash) render(); else location.hash = r; }
+const nota = document.querySelectorAll('[data-fr]');
+function notation(fr) {
+  if (fr !== undefined && fr !== db.fr) {
+    db.fr = fr; save();
+    // Une série ou un résultat à l'écran ne doit pas être perdu.
+    if ($('.quiz')) Q.refresh();
+    else if (!$('.result')) { halt(); const y = scrollY; VIEWS[route()](); scrollTo(0, y); }
+  }
+  nota.forEach(b => b.setAttribute('aria-pressed', (b.dataset.fr === '1') === db.fr));
+}
+nota.forEach(b => (b.onclick = () => notation(b.dataset.fr === '1')));
 addEventListener('hashchange', render);
 A.setVolume(db.volume);
 render();

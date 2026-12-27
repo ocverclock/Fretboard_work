@@ -57,6 +57,8 @@ export function questions(c, adaptive = false) {
 }
 
 let stopMic = null;
+/** Réaffiche la question en cours après un changement de notation. */
+export let refresh = () => {};
 export function leave() { stopMic?.(); stopMic = null; }
 
 export function run(el, cfg, { adaptive = false, onDone, onQuit }) {
@@ -66,7 +68,7 @@ export function run(el, cfg, { adaptive = false, onDone, onQuit }) {
   const scale = T.PROFILES[c.minor ? 'mineur' : 'majeur'].formula.map(d => ({ d, n: T.spell(c.root, d) }));
   const misses = [];
   let i = 0, good = 0, time = 0, t0 = 0, answered = false, q, step, picked, wrong, token = 0;
-  const keyName = `${N(c.root)} ${c.minor ? 'mineur' : 'majeur'}`;
+  const keyName = () => `${N(c.root)} ${c.minor ? 'mineur' : 'majeur'}`;
   const b = (marks, hit) => board({ marks, hit, left: db.left, last: Math.max(12, c.hi), active: usesBoard(c.type) ? c.strings : null });
   const btn = (v, label) => `<button class="ans" data-a="${v}">${label}</button>`;
   const alive = () => el.isConnected && el.querySelector('.quiz');
@@ -97,20 +99,20 @@ export function run(el, cfg, { adaptive = false, onDone, onQuit }) {
     } else if (c.type === 'all') {
       prompt = `Place tous les <b>${P(q.pc)}</b> entre les cases ${c.lo} et ${c.hi}`; body = b([], true);
     } else if (c.type === 'degree') {
-      prompt = `En ${keyName}, quel degré est-ce ?`; body = b(mark);
+      prompt = `En ${keyName()}, quel degré est-ce ?`; body = b(mark);
       ans = scale.map(x => btn(x.d, T.pretty(x.d))).join('');
     } else if (c.type === 'double') {
-      prompt = `En ${keyName} : quelle note ?`; body = b(mark);
+      prompt = `En ${keyName()} : quelle note ?`; body = b(mark);
       ans = scale.map(x => btn(x.n, N(x.n))).join('');
     } else if (c.type === 'ear') {
       prompt = 'Quel degré entends-tu après l’accord ?'; body = '<div class="ear"><button id="again" class="big">Réécouter</button></div>';
       ans = c.set.split(' ').map(d => btn(d, T.pretty(d))).join('');
     } else {
       const ch = T.diatonic(c.root, c.minor, q.i, c.seventh);
-      prompt = `En ${keyName}, quelles sont les ${ch.notes.length} notes du degré <b>${ch.roman}</b> ?`; body = '';
+      prompt = `En ${keyName()}, quelles sont les ${ch.notes.length} notes du degré <b>${ch.roman}</b> ?`; body = '';
       ans = scale.map(x => `<button class="ans" aria-pressed="false" data-a="${x.n}">${N(x.n)}</button>`).join('') + '<button id="ok" class="big">Valider</button>';
     }
-    el.innerHTML = `<section class="quiz"><div class="qtop"><span>${i < total ? `Question ${i + 1} sur ${total}` : 'On reprend tes erreurs'}</span><progress max="${total}" value="${done}"></progress>${c.type === 'ear' ? '' : `<button class="ghost" id="names" aria-label="Changer les noms des notes">${db.fr ? 'Do Ré Mi → C D E' : 'C D E → Do Ré Mi'}</button>`}<button class="ghost" id="quit">Arrêter</button></div>
+    el.innerHTML = `<section class="quiz"><div class="qtop"><span>${i < total ? `Question ${i + 1} sur ${total}` : 'On reprend tes erreurs'}</span><progress max="${total}" value="${done}"></progress><button class="ghost" id="quit">Arrêter</button></div>
       <h2 class="prompt" aria-live="polite">${prompt}</h2>${body}<div class="answers">${ans}</div><div class="fb" role="status"></div></section>`;
     center(el);
     if (c.type === 'ear') playEar();
@@ -131,7 +133,7 @@ export function run(el, cfg, { adaptive = false, onDone, onQuit }) {
     if (q.s !== undefined && first) { track(q.s, q.f, ok, ms); save(); }
     if (!ok && first) queue.push({ ...q, retry: true });
     if (marks) markOn(q.s, q.f, marks);
-    el.querySelectorAll('.answers button, #names').forEach(x => (x.disabled = true));
+    el.querySelectorAll('.answers button').forEach(x => (x.disabled = true));
     const fb = el.querySelector('.fb');
     fb.className = `fb ${ok ? 'yes' : 'no'}`;
     fb.innerHTML = `<span>${ok ? 'Juste.' : 'Non.'} ${text}</span>${ok ? '' : '<button id="next" class="big">Continuer</button>'}`;
@@ -198,12 +200,12 @@ export function run(el, cfg, { adaptive = false, onDone, onQuit }) {
     const score = good / total, pass = score >= 0.9 && time <= total * 20000;
     onDone({ cfg: c, score, time: Math.round(time), good, total, pass, misses });
   }
+  refresh = () => { if (alive() && q && !answered && c.type !== 'ear') show(true); };
   el.onclick = e => {
     const x = e.target.closest('button');
     if (!x) return;
     if (x.dataset.a !== undefined) answer(x.dataset.a, x);
     else if (x.id === 'next') { i++; show(); }
-    else if (x.id === 'names') { if (answered) return; db.fr = !db.fr; save(); show(true); }
     else if (x.id === 'again') playEar();
     else if (x.id === 'skip') verdict(false, where(), reveal());
     else if (x.id === 'quit') { leave(); A.silence(); onQuit(); }
