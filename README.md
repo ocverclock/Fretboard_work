@@ -13,6 +13,8 @@ ordinateur, tablette ou téléphone. Sans installation ni compte.
 
 **[▶ Explorer le manche](https://ocverclock.github.io/Fretboard_work/#manche)** : gammes, accords et formes CAGED à voir, à écouter, à comparer et à imprimer en A4.
 
+**[▶ Chercher un accord](https://ocverclock.github.io/Fretboard_work/#accords)** : le dictionnaire, avec diagrammes à voir, à écouter et à imprimer en A4.
+
 **[▶ S'exercer](https://ocverclock.github.io/Fretboard_work/#exercices)** : notes, degrés, accords, oreille, et ta vraie guitare vérifiée au micro.
 
 **[▶ Jouer sur une boucle d'accords](https://ocverclock.github.io/Fretboard_work/#progressions)** : les notes à garder et celles à viser à chaque changement.

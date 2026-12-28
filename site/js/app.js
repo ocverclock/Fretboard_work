@@ -4,7 +4,9 @@ import { board, kindOf, center } from './board.js';
 import { WEEKS, PHASES } from './curriculum.js';
 import { db, save, importData, reset, mastery, due, nextDue, weekDone } from './store.js';
 import * as Q from './quiz.js';
-import { sheet } from './sheet.js';
+import { sheet, chordSheet } from './sheet.js';
+import { CHORDS, voicings } from './chords.js';
+import { diagram } from './diagram.js';
 
 const main = document.querySelector('main');
 const $ = (s, r = main) => r.querySelector(s);
@@ -197,6 +199,53 @@ function playMap(n) {
   engine.neck = n;
 }
 
+/* ---------- Accords ---------- */
+const dico = { root: 'C', type: 'maj', label: 'note' };
+const where = v => (v.open ? 'Avec cordes à vide' : `Cases ${v.low} à ${v.high}`);
+const spelled = v => v.frets.map((f, s) => `corde ${6 - s} ${f === null ? 'non jouée' : f ? `case ${f}` : 'à vide'}`).join(', ');
+const barred = v => v.barres.map(b => `barré case ${b.f}`).join(', ');
+const drawChord = v => diagram(v, n => (dico.label === 'note' ? N(n.note) : T.pretty(n.deg)), db.left, spelled(v));
+const chordName = () => { const x = CHORDS[dico.type].suffix; return N(dico.root) + (db.fr && /^(maj|sus|add|dim|aug)/.test(x) ? ' ' : '') + x; }; // « Sol maj7 » mais « Gmaj7 »
+function accords() {
+  const t = CHORDS[dico.type];
+  if (!T.rootsFor(t.minor).includes(dico.root)) dico.root = T.respell(dico.root, t.minor);
+  const all = voicings(dico.root, dico.type);
+  // Ordre écrit ici : JavaScript range les clés numériques (6, 7, 9) en premier.
+  const order = ['Accords de base', 'Septièmes', 'Suspendus', 'Sixtes et neuvièmes', 'Diminué et augmenté'];
+  main.innerHTML = `<section class="band"><div class="wrap">
+    <h1>Accords</h1>
+    <div class="controls">
+      ${field('croot', 'Note', T.rootsFor(t.minor).map(r => opt(r, N(r), dico.root)).join(''))}
+      ${field('ctype', 'Type d’accord', order.map(g => `<optgroup label="${g}">${Object.entries(CHORDS).filter(([, x]) => x.group === g).map(([k, x]) => opt(k, x.name, dico.type)).join('')}</optgroup>`).join(''))}
+      ${field('clabel', 'Dans les ronds', opt('note', 'Notes', dico.label) + opt('degre', 'Degrés', dico.label))}
+      <button class="ghost" id="a4">Fiche A4 à imprimer</button>
+    </div>
+    <h2 class="cname">${chordName()}</h2>
+    <ul class="formula">${t.formula.map(d => `<li class="${kindOf(d)}"><b>${N(T.spell(dico.root, d))}</b><span>${T.pretty(d)}</span></li>`).join('')}</ul>
+    <ul class="dico">${all.map((v, i) => `<li><h3>${where(v)}</h3>${drawChord(v)}
+      <p>${[barred(v), v.missing.length ? 'sans la quinte' : ''].filter(Boolean).join(', ')}</p>
+      <button class="big" data-v="${i}" aria-label="Écouter ${chordName()}, ${where(v)}">▶ Écouter</button></li>`).join('')}</ul>
+    <p class="hint">Corde grave ${db.left ? 'à droite' : 'à gauche'}. × : corde à ne pas jouer. Rond au-dessus du manche : corde à vide. Le chiffre à gauche est le numéro de la case.</p>
+  </div></section>`;
+  const set = o => { halt(); const id = document.activeElement?.id; Object.assign(dico, o); accords(); if (id) document.getElementById(id)?.focus(); };
+  $('#croot').onchange = e => set({ root: e.target.value });
+  $('#ctype').onchange = e => set({ type: e.target.value });
+  $('#clabel').onchange = e => set({ label: e.target.value });
+  main.onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'a4') return openChordSheet(all);
+    A.silence(); A.strum(all[+b.dataset.v].notes.map(n => n.midi), 0, 0.32, 3);
+  };
+}
+function openChordSheet(all) {
+  halt();
+  const t = CHORDS[dico.type], title = `Accord ${chordName()}`;
+  showSheet({
+    portrait: true, about: 'Toutes les positions affichées, avec la place pour tes notes.', file: `accord-${dico.root}-${t.suffix || 'majeur'}`,
+    svg: chordSheet({ title, sub: t.formula.map(d => `${T.pretty(d)} = ${N(T.spell(dico.root, d))}`).join(' &#160; '), items: all.map(v => ({ title: where(v), sub: barred(v), html: drawChord(v) })) }),
+  });
+}
+
 /* ---------- Fiches A4 ---------- */
 const SHEETS = {
   carte: ['La carte affichée', 'Ce que tu vois à l’écran, avec la comparaison si elle est active.'],
@@ -228,24 +277,28 @@ function makeSheet(kind) {
 }
 function openSheet() {
   halt();
-  const d = document.querySelector('#sheet');
   const draw = () => {
-    const o = makeSheet(sheetKind), svg = sheet(o);
-    d.innerHTML = `<div class="shead"><h2>Fiche A4</h2><button class="ghost" id="sclose">Fermer</button></div>
-      <div class="controls">${field('skind', 'Contenu', Object.entries(SHEETS).map(([k, [l]]) => opt(k, l, sheetKind)).join(''))}</div>
-      <p>${SHEETS[sheetKind][1]} Format ${o.portrait ? 'portrait' : 'paysage'}.</p><div class="paper">${svg}</div>
-      <div class="row"><button class="big" id="sdl">Télécharger le SVG</button><button class="ghost" id="sprint">Imprimer</button></div>`;
+    const o = makeSheet(sheetKind), what = sheetKind === 'vierge' ? 'manches-vierges' : `${map.root}-${map.profile}${map.shape === 'all' || sheetKind === 'formes' ? '' : `-forme-${map.shape}`}-${sheetKind}`;
+    const d = showSheet({ svg: sheet(o), portrait: o.portrait, about: SHEETS[sheetKind][1], file: what, extra: `<div class="controls">${field('skind', 'Contenu', Object.entries(SHEETS).map(([k, [l]]) => opt(k, l, sheetKind)).join(''))}</div>` });
     d.querySelector('#skind').onchange = e => { sheetKind = e.target.value; draw(); d.querySelector('#skind').focus(); };
-    d.querySelector('#sclose').onclick = () => d.close();
-    d.querySelector('#sdl').onclick = () => {
-      const a = document.createElement('a'), what = sheetKind === 'vierge' ? 'manches-vierges' : `${map.root}-${map.profile}${map.shape === 'all' || sheetKind === 'formes' ? '' : `-forme-${map.shape}`}-${sheetKind}`;
-      a.href = URL.createObjectURL(new Blob(['<?xml version="1.0" encoding="UTF-8"?>\n', svg], { type: 'image/svg+xml' }));
-      a.download = `fretboard-${what.replaceAll('#', 'd').replaceAll('+', '-plus-')}.svg`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    };
-    d.querySelector('#sprint').onclick = () => { document.querySelector('#page').textContent = `@page{size:A4 ${o.portrait ? 'portrait' : 'landscape'};margin:0}`; print(); };
   };
   draw();
+}
+/** Aperçu, téléchargement et impression, communs aux fiches du manche et des accords. */
+function showSheet({ svg, portrait, about, file, extra = '' }) {
+  const d = document.querySelector('#sheet');
+  d.innerHTML = `<div class="shead"><h2>Fiche A4</h2><button class="ghost" id="sclose">Fermer</button></div>${extra}
+      <p>${about} Format ${portrait ? 'portrait' : 'paysage'}.</p><div class="paper">${svg}</div>
+      <div class="row"><button class="big" id="sdl">Télécharger le SVG</button><button class="ghost" id="sprint">Imprimer</button></div>`;
+  d.querySelector('#sclose').onclick = () => d.close();
+  d.querySelector('#sdl').onclick = () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['<?xml version="1.0" encoding="UTF-8"?>\n', svg], { type: 'image/svg+xml' }));
+    a.download = `fretboard-${file.replaceAll('#', 'd').replaceAll('♭', 'b').replaceAll('+', '-plus-')}.svg`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  d.querySelector('#sprint').onclick = () => { document.querySelector('#page').textContent = `@page{size:A4 ${portrait ? 'portrait' : 'landscape'};margin:0}`; print(); };
   if (!d.open) d.showModal();
+  return d;
 }
 
 /* ---------- Exercices ---------- */
@@ -420,7 +473,7 @@ function progres() {
 }
 
 /* ---------- Navigation ---------- */
-const VIEWS = { parcours, manche, exercices, progressions, progres };
+const VIEWS = { parcours, manche, accords, exercices, progressions, progres };
 const route = () => (VIEWS[location.hash.slice(1)] ? location.hash.slice(1) : 'parcours');
 function render() {
   halt(); Q.leave(); shown.clear(); document.querySelector('#sheet').close();

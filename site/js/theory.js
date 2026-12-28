@@ -6,7 +6,7 @@ const NAT = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 const FR = { C: 'Do', D: 'Ré', E: 'Mi', F: 'Fa', G: 'Sol', A: 'La', B: 'Si' };
 export const mod = (n, m) => ((n % m) + m) % m;
 
-const DEG_SEMI = { 1: 0, 2: 2, 3: 4, 4: 5, 5: 7, 6: 9, 7: 11 };
+const DEG_SEMI = { 1: 0, 2: 2, 3: 4, 4: 5, 5: 7, 6: 9, 7: 11, 9: 14 };
 const accValue = a => [...a].reduce((t, c) => t + (c === '#' ? 1 : c === 'b' ? -1 : 0), 0);
 export const semis = d => DEG_SEMI[d.at(-1)] + accValue(d.slice(0, -1));
 export const pc = note => mod(NAT[note[0]] + accValue(note.slice(1)), 12);

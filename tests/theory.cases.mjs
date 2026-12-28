@@ -1,5 +1,5 @@
 // Vérifications sans dépendance : exécutables dans Node comme dans un navigateur.
-export function cases(T, W, Q) {
+export function cases(T, W, Q, D) {
   const eq = (a, b, m = '') => { const x = JSON.stringify(a), y = JSON.stringify(b); if (x !== y) throw new Error(`${m} attendu ${y}, obtenu ${x}`); };
   const ok = (v, m) => { if (!v) throw new Error(m); };
   const scale = (r, p) => T.PROFILES[p].formula.map(d => T.spell(r, d)).join(' ');
@@ -32,6 +32,25 @@ export function cases(T, W, Q) {
       const f = (r, m, s) => [0, 1, 2, 3, 4, 5, 6].map(i => { const c = T.diatonic(r, m, i, s); return c.root + c.suffix; }).join(' ');
       eq(f('G', false), 'G Am Bm C D Em F#°'); eq(f('A', true), 'Am B° C Dm Em F G');
       eq(f('G', false, true), 'Gmaj7 Am7 Bm7 Cmaj7 D7 Em7 F#m7♭5'); eq(T.diatonic('A', true, 6).roman, '♭VII');
+    },
+    'dictionnaire : doigtés justes, complets et jouables'() {
+      const f = (r, t) => D.voicings(r, t).map(v => v.frets.map(x => x ?? 'x').join('-'));
+      for (const [r, t, x] of [['C', 'maj', 'x-3-2-0-1-0'], ['G', 'maj', '3-2-0-0-0-3'], ['F', 'maj', '1-3-3-2-1-1'], ['B', 'min', 'x-2-4-4-3-2'], ['B', '7', 'x-2-4-2-4-2'], ['A', 'm7', 'x-0-2-0-1-0'], ['D', 'sus4', 'x-x-0-2-3-3'], ['C', '9', 'x-3-2-3-3-3']])
+        ok(f(r, t).includes(x), `${r}${t} : ${f(r, t).join(' | ')}`);
+      eq(f('C', 'maj')[0], 'x-3-2-0-1-0'); eq(f('G', 'maj')[0], '3-2-0-0-0-3'); eq(f('E', 'min')[0], '0-2-2-0-0-0');
+      eq(D.voicings('F', 'maj')[0].barres, [{ f: 1, from: 0, to: 5 }]); eq(D.voicings('C', 'maj')[0].barres, []);
+      for (const [t, c] of Object.entries(D.CHORDS)) for (const r of T.rootsFor(c.minor)) {
+        const all = D.voicings(r, t), id = r + t;
+        ok(all.length >= 3, `${id} : ${all.length} positions`);
+        for (const v of all) {
+          const at = `${id} ${v.frets.map(x => x ?? 'x').join('-')}`;
+          ok(v.notes.every(n => n.deg && T.pc(n.note) === n.midi % 12), `${at} note étrangère`);
+          eq(v.notes[0].deg, '1', `${at} basse`);
+          ok(v.missing.every(d => d === '5'), `${at} manque ${v.missing}`);
+          ok(v.high - v.low <= 3, `${at} écart`); ok(v.fingers <= 4, `${at} ${v.fingers} doigts`);
+          ok(v.frets.every(x => x === null || (x >= 0 && x <= 15)), at);
+        }
+      }
     },
     'séries reproductibles, sans doublon consécutif'() {
       const c = Q.norm({ type: 'name', seed: 5 }), a = Q.questions(c); eq(a, Q.questions(c)); eq(a.length, 24);
