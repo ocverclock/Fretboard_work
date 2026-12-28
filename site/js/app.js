@@ -131,7 +131,7 @@ function manche() {
     <h1>Manche</h1>
     <div class="controls">
       ${field('root', 'Tonique', T.rootsFor(minor).map(r => opt(r, N(r), map.root)).join(''))}
-      ${field('profile', 'Gamme, accord ou cellule', groups.map(g => `<optgroup label="${g}">${Object.entries(T.PROFILES).filter(([, x]) => x.group === g).map(([k, x]) => opt(k, x.name, map.profile)).join('')}</optgroup>`).join(''))}
+      ${field('profile', 'Gamme ou accord', groups.map(g => `<optgroup label="${g}">${Object.entries(T.PROFILES).filter(([, x]) => x.group === g).map(([k, x]) => opt(k, x.name, map.profile)).join('')}</optgroup>`).join(''))}
       ${field('label', 'Étiquettes', [['mixte', 'Note et degré'], ['note', 'Notes'], ['degre', 'Degrés'], ['none', 'Cachées, clic pour vérifier']].map(([v, l]) => opt(v, l, map.label)).join(''))}
       ${canCmp ? field('compare', 'Comparer', [['none', 'Non'], ['parallel', 'Même tonique, autre mode'], ['relative', 'Tonalité relative']].map(([v, l]) => opt(v, l, map.compare)).join('')) : ''}
     </div>
